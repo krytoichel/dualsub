@@ -1,9 +1,12 @@
-$response = Invoke-RestMethod -Uri "http://localhost:8000/health"
-
-if ($response.status -eq "ok" -and $response.service -eq "DualSub") {
-    Write-Host "DualSub is working correctly."
-    exit 0
+param([string]$BaseUrl = 'http://localhost:8000')
+$ErrorActionPreference = 'Stop'
+try {
+    $health = Invoke-RestMethod "$BaseUrl/health" -TimeoutSec 10
+    if ($health.status -ne 'ok' -or $health.service -ne 'DualSub') { throw 'Unexpected health response' }
+    $ready = Invoke-RestMethod "$BaseUrl/ready" -TimeoutSec 10
+    if ($ready.database -ne 'ok') { throw 'Database is not ready' }
+    Write-Host 'DualSub and PostgreSQL are ready.'
+} catch {
+    Write-Error "DualSub check failed: $_"
+    exit 1
 }
-
-Write-Host "Health check failed."
-exit 1

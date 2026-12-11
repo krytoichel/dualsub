@@ -62,3 +62,5 @@ postgres-data/
 *.sql.backup
 *.dump
 *.bak
+
+/src/dualsub/static/demo/excalibur.mp4

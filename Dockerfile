@@ -1,15 +1,11 @@
 FROM python:3.12-slim
-
 WORKDIR /app
-
 COPY requirements.txt .
-
-RUN python -m pip install --no-cache-dir -r requirements.txt
-
-COPY src/ ./src/
-
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src ./src
+COPY scripts ./scripts
 ENV PYTHONPATH=/app/src
-
+RUN useradd --create-home appuser
+USER appuser
 EXPOSE 8000
-
-CMD ["python", "-m", "uvicorn", "dualsub.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "dualsub.main:app", "--host", "0.0.0.0", "--port", "8000"]
