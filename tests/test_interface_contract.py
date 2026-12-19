@@ -45,6 +45,25 @@ class InterfaceContractTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/videos?limit=abc').status_code, 422)
         self.db.execute.assert_not_called()
 
+    def test_catalogue_minimum_limit(self):
+        self.db.execute.return_value.fetchall.return_value = [VIDEO.copy()]
+
+        response = self.client.get('/api/videos?limit=1&offset=0')
+
+        self.assertEqual(response.status_code, 200)
+        expected = dict(VIDEO, created_at='2026-12-01T10:00:00+00:00')
+        self.assertEqual(response.json(), [expected])
+
+    def test_catalogue_negative_offset(self):
+        response = self.client.get('/api/videos?limit=20&offset=-1')
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {
+            'detail': 'limit must be 1..100 and offset >= 0'
+        })
+        self.db.execute.assert_not_called()
+    
+
     def test_video_metadata(self):
         row = MagicMock()
         row.fetchone.return_value = VIDEO.copy()
