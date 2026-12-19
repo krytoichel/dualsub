@@ -50,7 +50,7 @@ class InterfaceContractTests(unittest.TestCase):
 
         response = self.client.get('/api/videos?limit=1&offset=0')
 
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.status_code, 200)
         expected = dict(VIDEO, created_at='2026-12-01T10:00:00+00:00')
         self.assertEqual(response.json(), [expected])
 
