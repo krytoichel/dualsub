@@ -249,8 +249,55 @@ docker compose run --rm -v "${PWD}/tests:/app/tests:ro" app python -m unittest d
 поиск, карточка видео и получение двух дорожек: параметры, форматы ответов,
 характерные ошибки, успешные и ошибочные примеры, запуск деморолика.
 
-[Инструкция создания ветки lab-N](docs/lab-workflow.md) сохранена отдельно.
-Задача 3 (PR, ревью, слияние, тег) исключена по указанию пользователя.
+
+
+## Лабораторная работа № 4 — автоматические проверки
+
+Для локального запуска нужен Python 3.12.
+
+Установка зависимостей в PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Запуск тестов контракта:
+
+```powershell
+$env:PYTHONPATH = "$PWD/src"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_interface_contract.py -v
+```
+
+Тесты находятся в tests/test_interface_contract.py.
+Они проверяют HTTP-контракт каталога, карточки видео и субтитров.
+Подключение к PostgreSQL подменяется тестовой заглушкой.
+
+Дополнительная проверка — сборка Docker-образа.
+Для локальной сборки нужен запущенный Docker Desktop:
+
+```powershell
+docker build -t dualsub:lab-4 .
+```
+
+
+## Выполнено
+
+- Дополнен tests/test_interface_contract.py:
+  проверка limit=1 и ошибка при offset=-1.
+- В README.md добавлены команды локальных проверок.
+- Создан .github/workflows/checks.yml.
+- Настроены тесты контракта и сборка Docker-образа.
+
+## Демонстрация workflow
+
+Неудачный прогон: (https://github.com/krytoichel/dualsub/actions/runs/50510338334/job/155853001651)
+В test_catalogue_minimum_limit временно ожидался код 201 вместо 200.
+
+Успешный прогон: (https://github.com/krytoichel/dualsub/actions/runs/50510638879)
+Правильное ожидание восстановлено отдельным коммитом.
+
+
 ## 8. Лицензия
 
 Исходный код проекта распространяется под лицензией MIT.
