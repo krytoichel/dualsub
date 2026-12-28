@@ -8,3 +8,24 @@
 #player .caption{font-size:clamp(16px,2.3vw,27px)}
 #player .art-fullscreen .caption,#player .art-fullscreen-web .caption{font-size:clamp(24px,3vw,42px)}
 #player .art-video-player button{padding:0;border-radius:0;background:transparent;color:inherit}
+
+.video-info {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.video-info p {
+  margin: 6px 0;
+}
+
+.video-info strong {
+  font-weight: 600;
+}
+
+#video-duration {
+  font-variant-numeric: tabular-nums;
+}
