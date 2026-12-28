@@ -15,7 +15,7 @@ def main():
             video_id = row['id']
         else:
             video_id = db.execute(
-                'INSERT INTO videos (title, description, video_url) VALUES (%s, %s, %s) RETURNING id',
+                'INSERT INTO videos (title, description, video_url, duration_seconds) VALUES (%s, %s, %s, 16) RETURNING id',
                 (TITLE, 'Технический ролик без речи: проверка двух дорожек, паузы и перемотки. '
                  'На 8–9 секунде субтитров нет. Изображение создано генератором FFmpeg testsrc2.', URL),
             ).fetchone()['id']

@@ -11,8 +11,10 @@ __pycache__
 .vscode
 .env
 .env.*
-tests
+.tmp*
 docs
 README.md
 CHANGELOG.md
 LICENSE
+src/dualsub/static/movies
+src/dualsub/static/demo/excalibur.mp4

@@ -64,3 +64,5 @@ postgres-data/
 *.bak
 
 /src/dualsub/static/demo/excalibur.mp4
+/src/dualsub/static/movies/
+/media/

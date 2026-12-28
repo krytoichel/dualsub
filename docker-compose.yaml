@@ -1,0 +1,63 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql://dualsub:dualsub_dev_password@db:5432/dualsub
+    volumes:
+      - ./src/dualsub/static/movies:/app/src/dualsub/static/movies:ro
+      - video_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dualsub
+      POSTGRES_USER: dualsub
+      POSTGRES_PASSWORD: dualsub_dev_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dualsub -d dualsub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      target: tests
+    environment:
+      DATABASE_URL: postgresql://tester:test_only@test-db:5432/dualsub_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+
+  test-db:
+    profiles: ["test"]
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dualsub_test
+      POSTGRES_USER: tester
+      POSTGRES_PASSWORD: test_only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tester", "-d", "dualsub_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
+  video_data:

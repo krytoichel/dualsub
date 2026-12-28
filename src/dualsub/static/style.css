@@ -29,3 +29,62 @@
 #video-duration {
   font-variant-numeric: tabular-nums;
 }
+
+header, nav, .tools, .actions, #preferences {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+header { justify-content: space-between; }
+#identity { color: var(--muted); overflow-wrap: anywhere; }
+nav button, dialog button, .tools button, #preferences select {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 9px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: #14200b;
+  background: var(--accent);
+}
+nav .secondary, dialog .secondary, .tools .secondary, #preferences select {
+  background: var(--panel);
+  color: var(--text);
+  border-color: #45516a;
+}
+button:disabled { opacity: .6; cursor: wait; }
+dialog {
+  width: min(94vw, 490px);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid #45516a;
+  border-radius: 18px;
+  padding: 26px;
+}
+dialog::backdrop { background: #070b13c9; }
+dialog h2 { margin: 0 0 20px; }
+dialog input, dialog textarea, dialog select {
+  width: 100%;
+  display: block;
+  margin: 5px 0 14px;
+  padding: 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid #45516a;
+  border-radius: 8px;
+}
+dialog textarea { resize: vertical; }
+dialog [role=status] { color: var(--accent); }
+.tools { margin: 0 0 16px; }
+#preferences { min-width: 0; border: 1px solid #384357; border-radius: 10px; }
+#preferences legend { color: var(--muted); font-size: 13px; }
+#preferences label { margin: 0; color: var(--text); cursor: pointer; }
+#preferences input { accent-color: var(--accent); }
+#preferences select { padding: 4px; }
+#notice:empty { display: none; }
+#library-link, #library a { color: var(--accent); }
+#progress-status { color: var(--muted); font-size: 14px; }
+#progress-status:empty { display: none; }
+#preferences { flex-basis: 100%; }

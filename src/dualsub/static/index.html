@@ -9,8 +9,68 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header><a class="brand" href="/">DualSub</a></header>
+  <header>
+    <a class="brand" href="/">DualSub</a>
+    <nav aria-label="Учётная запись">
+      <span id="identity"></span>
+      <a id="library-link" href="/favorites" hidden>Избранное</a>
+      <button id="add-video" hidden>Добавить видео</button>
+      <button id="logout" class="secondary" hidden>Выйти</button>
+      <button id="register" class="secondary">Регистрация</button>
+      <button id="login">Войти</button>
+    </nav>
+  </header>
+  <dialog id="auth" aria-labelledby="auth-title">
+    <form id="credentials" novalidate>
+      <h2 id="auth-title">Вход</h2>
+      <label>Электронная почта<input type="email" name="email" autocomplete="username" required maxlength="320"></label>
+      <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
+      <p id="auth-status" role="status"></p>
+      <div class="actions">
+        <button id="auth-submit">Войти</button>
+        <button id="switch-auth" class="secondary" type="button">Регистрация</button>
+        <button type="button" class="secondary" data-close>Отмена</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="video-form" novalidate>
+      <h2 id="editor-title">Добавить видео</h2>
+      <label>Название<input name="title" maxlength="200" required></label>
+      <label>Описание<textarea name="description" rows="4" maxlength="5000" required></textarea></label>
+      <label><span id="file-label"></span><input type="file" name="file" accept=".mp4,video/mp4"></label>
+      <p id="editor-status" role="status"></p>
+      <div class="actions">
+        <button id="save-video">Сохранить</button>
+        <button type="button" class="secondary" data-close>Отмена</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="track-dialog" aria-labelledby="track-heading">
+    <form id="track-form" novalidate>
+      <h2 id="track-heading">Загрузить или заменить дорожку</h2>
+      <label>Язык
+        <select name="kind">
+          <option value="">Выберите язык</option>
+          <option value="original">Английский</option>
+          <option value="translation">Русский</option>
+        </select>
+      </label>
+      <label>Субтитры WebVTT в UTF-8<input type="file" name="track" accept=".vtt,text/vtt"></label>
+      <p id="upload-status" role="status"></p>
+      <div class="actions">
+        <button id="submit-track">Сохранить</button>
+        <button type="button" class="secondary" data-close>Отмена</button>
+      </div>
+    </form>
+  </dialog>
   <main>
+    <p id="notice" role="status"></p>
+    <section id="library" hidden>
+      <a href="/">← Весь каталог</a>
+      <h2>Избранное</h2>
+      <div id="saved-videos" class="results"></div>
+    </section>
     <form id="search" role="search"><label for="query">Поиск фильма</label><div class="search-row"><input id="query" name="q" type="search" placeholder="Введите название фильма" maxlength="200"><button type="submit">Найти</button></div></form>
     <section id="watch" hidden>
       <p id="watch-status" role="status" aria-live="polite"></p>
@@ -31,8 +91,21 @@
         </div>
 
         
-        <div id="player" class="player" aria-label="Видеоплеер ArtPlayer"></div>
+        <div class="tools">
+          <button id="play-login">Войти для просмотра</button>
+          <button id="favorite" hidden>В избранное</button>
+          <button id="edit-video" class="secondary" hidden>Редактировать</button>
+          <button id="upload-track" class="secondary" hidden>Загрузить субтитры</button>
+          <fieldset id="preferences" hidden>
+            <legend>Субтитры</legend>
+            <label><input id="show-original" type="checkbox" checked> Английские</label>
+            <label><input id="show-translation" type="checkbox" checked> Русские</label>
+            <label>Размер <select id="font-size"><option value="16">16 px</option><option value="20" selected>20 px</option><option value="24">24 px</option></select></label>
+          </fieldset>
+        </div>
+        <div id="player" class="player" hidden aria-label="Видеоплеер ArtPlayer"></div>
         <p id="track-status" role="status" aria-live="polite"></p>
+        <p id="progress-status" role="status"></p>
       </div>
     </section>
     <section id="catalog">
