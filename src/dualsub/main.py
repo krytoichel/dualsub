@@ -1,23 +1,22 @@
-import os
 import re
 from pathlib import Path
 from contextlib import asynccontextmanager
 
 import psycopg
-from psycopg.rows import dict_row
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
 
 
-def connect():
-    return psycopg.connect(os.environ['DATABASE_URL'], row_factory=dict_row, connect_timeout=5)
+from . import accounts, library, media
+from .database import connect
 
 
 @asynccontextmanager
 async def lifespan(app):
     with connect() as db:
+        accounts.create_tables(db)
         db.execute('''CREATE TABLE IF NOT EXISTS videos (
             id BIGSERIAL PRIMARY KEY,
             title TEXT NOT NULL,
@@ -25,6 +24,8 @@ async def lifespan(app):
             video_url TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )''')
+        db.execute('ALTER TABLE videos ADD COLUMN IF NOT EXISTS duration_seconds DOUBLE PRECISION')
+        library.create_tables(db)
         db.execute('''CREATE TABLE IF NOT EXISTS subtitles (
             video_id BIGINT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
             kind TEXT NOT NULL CHECK (kind IN ('original', 'translation')),
@@ -35,12 +36,30 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title='DualSub', version='0.2.0', lifespan=lifespan)
+app = FastAPI(title='DualSub', version='1.0.0', lifespan=lifespan)
+app.include_router(accounts.router)
+app.include_router(media.router)
+app.include_router(library.router)
+
+
+@app.middleware('http')
+async def protect_session(request: Request, call_next):
+    if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+        origin = request.headers.get('origin')
+        if origin and origin != str(request.base_url).rstrip('/'):
+            return Response(status_code=403)
+    response = await call_next(request)
+    if request.url.path.startswith(('/api/auth/', '/api/me/')):
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 STATIC = Path(__file__).parent / 'static'
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 
 @app.get('/', include_in_schema=False)
+@app.get('/favorites', include_in_schema=False)
 @app.get('/watch/{video_id}', include_in_schema=False)
 def frontend(video_id: int | None = None):
     return FileResponse(STATIC / 'index.html')
@@ -48,7 +67,7 @@ def frontend(video_id: int | None = None):
 
 class VideoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200, pattern=r'\S')
-    description: str = Field(default='', max_length=5000)
+    description: str = Field(max_length=5000, pattern=r'\S')
     video_url: HttpUrl
 
 
@@ -69,7 +88,7 @@ def check_kind(kind):
         raise HTTPException(422, 'kind must be original or translation')
 
 
-def validate_vtt(content):
+def validate_vtt(content, duration=None):
     content = content.removeprefix('\ufeff').replace('\r\n', '\n').replace('\r', '\n')
     if not re.match(r'^WEBVTT(?:[ \t][^\n]*)?\n\n', content):
         raise HTTPException(422, 'WebVTT must start with WEBVTT and a blank line')
@@ -89,8 +108,11 @@ def validate_vtt(content):
         def seconds(parts):
             h, m, s, ms = parts
             return int(h or 0) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
-        if seconds(values[:4]) >= seconds(values[4:]):
+        end = seconds(values[4:])
+        if seconds(values[:4]) >= end:
             raise HTTPException(422, 'Cue end must be later than start')
+        if duration is not None and end > duration + 0.001:
+            raise HTTPException(422, 'Cue exceeds video duration')
         cue_count += 1
     if not cue_count:
         raise HTTPException(422, 'At least one subtitle cue is required')
@@ -112,7 +134,7 @@ def ready():
     return {'status': 'ok', 'database': 'ok'}
 
 
-@app.post('/api/videos', status_code=201)
+@app.post('/api/videos', status_code=201, dependencies=[Depends(accounts.admin)])
 def create_video(video: VideoCreate):
     with connect() as db:
         return db.execute(
@@ -142,20 +164,32 @@ def get_video(video_id: int):
         return video
 
 
-@app.delete('/api/videos/{video_id}', status_code=204)
+@app.delete('/api/videos/{video_id}', status_code=204, dependencies=[Depends(accounts.admin)])
 def delete_video(video_id: int):
     with connect() as db:
-        require_video(db, video_id)
-        db.execute('DELETE FROM videos WHERE id = %s', (video_id,))
+        removed = db.execute('DELETE FROM videos WHERE id = %s RETURNING video_url', (video_id,)).fetchone()
+        if not removed:
+            raise HTTPException(404, 'Video not found')
+    media.remove_upload(removed['video_url'])
     return Response(status_code=204)
 
 
-@app.put('/api/videos/{video_id}/subtitles/{kind}')
+@app.put('/api/videos/{video_id}/subtitles/{kind}', dependencies=[Depends(accounts.admin)])
 def put_subtitles(video_id: int, kind: str, track: SubtitlePut):
     check_kind(kind)
-    content = validate_vtt(track.content)
+    if track.language.split('-')[0] != {'original': 'en', 'translation': 'ru'}[kind]:
+        raise HTTPException(422, 'Выберите язык дорожки')
     with connect() as db:
-        require_video(db, video_id)
+        video = db.execute('SELECT * FROM videos WHERE id=%s FOR UPDATE', (video_id,)).fetchone()
+        if not video:
+            raise HTTPException(404, 'Video not found')
+        duration = media.duration_for(video)
+        if duration is None:
+            raise HTTPException(422, 'Для проверки длительности загрузите MP4 через редактор')
+        try:
+            content = validate_vtt(track.content, duration)
+        except HTTPException as error:
+            raise HTTPException(422, 'Некорректный файл WebVTT') from error
         db.execute('''INSERT INTO subtitles (video_id, kind, language, content) VALUES (%s, %s, %s, %s)
             ON CONFLICT (video_id, kind) DO UPDATE SET language = EXCLUDED.language, content = EXCLUDED.content''',
             (video_id, kind, track.language, content))

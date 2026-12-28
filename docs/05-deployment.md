@@ -1,37 +1,76 @@
-# Запуск перенесённой реализации
+# Выпуск и демонстрация DualSub
 
-Из корня проекта:
+## Чистая копия
+
+На Windows используйте PowerShell и Docker Desktop с Linux-контейнерами. На Linux
+подойдёт Docker Engine с Compose. Нужен доступ к реестру образов и PyPI.
+Для получения копии нужен Git. Команды сборки выполняются из корня репозитория.
 
 ```powershell
-docker compose up --build -d
+git clone https://github.com/krytoichel/dualsub.git dualsub-exam
+cd dualsub-exam
+git switch --detach refs/tags/lab-6
+git rev-parse HEAD
+docker compose config --quiet
+```
+
+До публикации тега вместо `refs/tags/lab-6` укажите полный SHA слияния в main.
+Пустой вывод Compose с кодом 0 означает корректную конфигурацию.
+Остановите другие приложения на порту 8000. Для независимой базы используйте
+отдельное имя каталога. Не задавайте общий COMPOSE_PROJECT_NAME для двух копий.
+
+## Два режима
+
+1. Выполните `docker compose run --build --rm -T tests`. Контейнер запускает
+   `python -m unittest discover -s tests -v` и возвращает код процесса.
+   Ожидаются 18 тестов и OK без пропусков. База test-db работает в tmpfs.
+2. Выполните `docker compose up --build app`. После готовности PostgreSQL
+   запустится Uvicorn. Оставьте окно открытым.
+3. Во втором окне из того же каталога выполните команды ниже.
+
+```powershell
+curl.exe -i http://localhost:8000/health
+curl.exe -i http://localhost:8000/ready
 docker compose exec app python /app/scripts/seed_demo.py
+docker compose exec app python /app/scripts/create_admin.py
 ```
 
-Каталог: http://localhost:8000/, API: http://localhost:8000/docs.
-`/health` проверяет процесс, `/ready` — соединение с БД и таблицу videos.
+Оба ответа должны иметь HTTP 200 и status ok. Скрипт демонстрации печатает адрес
+16-секундного видео. Повторный запуск обновит обе его дорожки без дубликата.
+Скрипт администратора запросит свободную почту и дважды пароль от 8 символов.
+При повторном запуске проекта используйте уже созданную запись.
+Обычного пользователя зарегистрируйте отдельно на [главной странице](http://localhost:8000/).
 
-Сохранены прежние postgres_data, имя БД, пользователь, пароль и порты Compose.
-Добавлена DATABASE_URL для приложения. Изменять пароль существующей базы через
-POSTGRES_PASSWORD нельзя: он применяется только при первоначальном создании БД.
+## Файлы для администратора
 
-Dockerfile переносит src и scripts, устанавливает зависимости и запускает
-Uvicorn от отдельного пользователя. Для локального запуска без Docker после
-установки requirements.txt требуется доступная PostgreSQL:
+Сборка создаёт копию тестового ролика с H.264 и тихой дорожкой AAC.
+Скачайте файлы во временный каталог, не изменяя репозиторий.
 
 ```powershell
-$env:PYTHONPATH = "$PWD/src"
-$env:DATABASE_URL = 'postgresql://dualsub:dualsub_dev_password@localhost:5432/dualsub'
-python -m uvicorn dualsub.main:app --host 127.0.0.1 --port 8000
+curl.exe -f http://localhost:8000/static/demo/upload.mp4 -o "$env:TEMP/dualsub.mp4"
+curl.exe -f http://localhost:8000/static/demo/original.vtt -o "$env:TEMP/original.vtt"
+curl.exe -f http://localhost:8000/static/demo/translation.vtt -o "$env:TEMP/translation.vtt"
 ```
 
-Пароль в примере соответствует локальному Compose; при другой БД изменить URL.
-Остановка без удаления данных: `docker compose down`.
-Детали сценариев и ограничения: [README](../README.md), [контракт](interface-contract.md).
+Войти администратором → «Добавить видео» → заполнить название и описание,
+выбрать dualsub.mp4 → «Сохранить». Запишите адрес /watch/ID. Исправьте
+описание кнопкой «Редактировать» без выбора файла и сверьте адрес.
+Затем кнопкой «Загрузить субтитры» добавьте английский original.vtt
+и русский translation.vtt. До второй дорожки просмотр заблокирован.
+На 2-й секунде видны обе строки, на 8,5 секунды обе скрыты.
 
-## Локальные медиафайлы
+## Защита и остановка
 
-Папка `src/dualsub/static` подключена в Compose к приложению в режиме
-только чтения. ArtPlayer, интерфейс, фильмы и демонстрационные дорожки читаются с компьютера напрямую;
-после добавления видео пересборка образа не нужна. Файлы должны оставаться
-в этой папке при работе контейнера. После изменения самой настройки монтирования
-выполнить `docker compose up -d --no-build app`.
+Откройте [таблицу](04-testing.md#lab6), выберите строку и выполните указанные
+действия под соответствующей ролью. Для демонстрации сохранения позиции
+остановите видео на паузе, дождитесь подтверждения и выйдите. При повторном входе
+откройте тот же ролик. Для проверки разграничения доступа используйте вторую
+учётную запись в приватном окне. Для примера автотеста откройте
+[test_personal_library](../tests/test_api.py).
+
+Остановить штатный запуск можно через Ctrl+C и `docker compose down`.
+Для остановки всех сервисов вместе с тестовой базой выполните
+`docker compose --profile test down`. Тома postgres_data и video_data сохранятся.
+Флаг -v удаляет эти тома. Для локальных фильмов прежних версий папка
+src/dualsub/static/movies подключена только для чтения. Для демонстрации она не нужна.
+Смена пароля PostgreSQL в YAML не обновляет пароль ранее созданной базы.
