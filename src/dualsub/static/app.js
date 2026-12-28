@@ -1,5 +1,28 @@
 'use strict';
 const byId = id => document.getElementById(id);
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return 'Длительность недоступна';
+  }
+
+  const total = Math.floor(seconds);
+
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainingSeconds = total % 60;
+
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(remainingSeconds).padStart(2, '0');
+
+  if (hours > 0) {
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  return `${mm}:${ss}`;
+}
+
 async function request(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(response.status === 404 ? 'Видео не найдено.' : 'Не удалось получить данные. Попробуйте обновить страницу.');
@@ -32,7 +55,14 @@ async function catalogue() {
       if (current !== generation) return;
       byId('videos').append(...rows.map(card));
       offset += rows.length;
-      byId('catalog-status').textContent = offset ? '' : query ? 'Фильмы не найдены.' : 'Пока нет доступных фильмов.';
+      
+      byId('catalog-status').textContent =
+        offset
+          ? ''
+          : query
+            ? 'Ничего не найдено'
+            : 'Пока нет доступных фильмов.';
+
       byId('more').hidden = rows.length < 12;
       if (reset && rows.length && !initialVideo) await watch(rows[0].id);
       if (reset && !rows.length) clearPlayer();
@@ -79,6 +109,12 @@ async function watch(id) {
     });
     document.title = `${data.title} — DualSub`;
     byId('video-title').textContent = data.title;
+
+    byId('video-description').textContent =
+      data.description?.trim() || 'Описание отсутствует';
+
+    byId('video-duration').textContent = 'Загрузка…';
+
     byId('watch-content').hidden = false;
     byId('watch-status').textContent = '';
     if (typeof Artplayer !== 'function') throw new Error('Не удалось загрузить ArtPlayer. Обновите страницу.');
@@ -111,6 +147,33 @@ async function watch(id) {
         style: { position: 'absolute', inset: '0', pointerEvents: 'none' } }],
     });
     const video = player.video;
+
+    const updateDuration = () => {
+      byId('video-duration').textContent =
+        formatDuration(video.duration);
+    };
+
+    video.addEventListener(
+      'loadedmetadata',
+      updateDuration,
+      options
+    );
+
+    video.addEventListener(
+      'durationchange',
+      updateDuration,
+      options
+    );
+
+    video.addEventListener('error', () => {
+      byId('video-duration').textContent =
+        'Длительность недоступна';
+    }, options);
+
+    if (video.readyState >= 1) {
+      updateDuration();
+    }
+
     video.setAttribute('aria-label', 'Видеоплеер');
     const messages = new Map();
     const report = (key, message) => {
