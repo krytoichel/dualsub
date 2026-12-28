@@ -78,6 +78,16 @@ class InterfaceContractTests(unittest.TestCase):
         self.assertEqual(response.json()['subtitles'], tracks.fetchall.return_value)
         self.assertEqual(response.json()['video_url'], VIDEO['video_url'])
 
+        self.assertEqual(
+            response.json()['description'],
+            VIDEO['description']
+        )   
+
+        self.assertEqual(
+            response.json()['title'],
+            VIDEO['title']
+        )
+
     def test_both_tracks_return_vtt(self):
         for kind, text in [('original', VTT.replace('Привет!', 'Hello!')),
                            ('translation', VTT)]:
@@ -110,3 +120,22 @@ class InterfaceContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json(), {'detail': 'kind must be original or translation'})
         self.db.execute.assert_not_called()
+
+
+    def test_video_with_empty_description(self):
+        video = VIDEO.copy()
+        video['description'] = ''
+
+        row = MagicMock()
+        row.fetchone.return_value = video
+
+        tracks = MagicMock()
+        tracks.fetchall.return_value = []
+
+        self.db.execute.side_effect = [row, tracks]
+
+        response = self.client.get('/api/videos/7')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['description'], '')
+        self.assertEqual(response.json()['title'], VIDEO['title'])
