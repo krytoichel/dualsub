@@ -6,7 +6,7 @@ services:
     environment:
       DATABASE_URL: postgresql://dualsub:dualsub_dev_password@db:5432/dualsub
     volumes:
-      - ./src/dualsub/static/movies:/app/src/dualsub/static/movies:ro
+      - ${DUALSUB_MOVIES:-legacy_movies}:/app/src/dualsub/static/movies:ro
       - video_data:/app/media
     depends_on:
       db:
@@ -61,3 +61,4 @@ services:
 volumes:
   postgres_data:
   video_data:
+  legacy_movies:
